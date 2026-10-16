@@ -1,6 +1,6 @@
 # Multi-Window Multi-Burn-Rate SLO Alerting
 
-> Reference implementation, not client code. Built with an AI assistant, reviewed by the author.
+> Reference implementation, not client code.
 
 Demonstrates Google SRE multi-window multi-burn-rate alerting to eliminate alert fatigue and ensure fast reset times across Prometheus and Alertmanager.
 
@@ -203,4 +203,4 @@ slo-burn-rate-alerts/
 
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
-Reference implementation, not client code. Built with an AI assistant, reviewed by the author.
+Reference implementation, not client code.
