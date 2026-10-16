@@ -1,0 +1,15 @@
+{
+  "name": "api_availability",
+  "service": "demo-api",
+  "sli_type": "availability",
+  "target": 0.999,
+  "window_days": 30,
+  "metric_total": "http_requests_total{job=\"demo-api\"}",
+  "metric_error": "http_requests_total{job=\"demo-api\",code=~\"5..\"}",
+  "runbook_url": "docs/runbooks/api-availability.md",
+  "alert_prefix": "APIAvailability",
+  "labels": {
+    "team": "platform",
+    "tier": "tier-1"
+  }
+}

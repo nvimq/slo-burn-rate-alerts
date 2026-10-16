@@ -1,0 +1,16 @@
+{
+  "name": "api_latency",
+  "service": "demo-api",
+  "sli_type": "latency",
+  "target": 0.99,
+  "window_days": 30,
+  "latency_threshold_seconds": 0.2,
+  "metric_total": "http_request_duration_seconds_count{job=\"demo-api\"}",
+  "metric_good": "http_request_duration_seconds_bucket{job=\"demo-api\",le=\"0.2\"}",
+  "runbook_url": "docs/runbooks/api-latency.md",
+  "alert_prefix": "APILatency",
+  "labels": {
+    "team": "platform",
+    "tier": "tier-1"
+  }
+}

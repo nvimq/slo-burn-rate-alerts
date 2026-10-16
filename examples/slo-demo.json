@@ -1,0 +1,38 @@
+{
+  "name": "demo_api_availability",
+  "service": "demo-api",
+  "sli_type": "availability",
+  "target": 0.99,
+  "window_days": 1,
+  "demo_mode": true,
+  "metric_total": "http_requests_total{job=\"demo-api\"}",
+  "metric_error": "http_requests_total{job=\"demo-api\",code=~\"5..\"}",
+  "runbook_url": "docs/runbooks/api-availability.md",
+  "alert_prefix": "DemoAPIAvailability",
+  "labels": {
+    "env": "demo",
+    "tier": "demo-tier"
+  },
+  "tiers": [
+    {
+      "name": "fast_burn",
+      "severity": "page",
+      "burn_rate": 14.4,
+      "long_window": "2m",
+      "short_window": "30s",
+      "for_duration": "10s",
+      "summary": "Demo API availability fast burn (14.4x)",
+      "description": "Demo API availability is burning error budget at 14.4x over 2m & 30s."
+    },
+    {
+      "name": "slow_burn",
+      "severity": "ticket",
+      "burn_rate": 3.0,
+      "long_window": "5m",
+      "short_window": "1m",
+      "for_duration": "30s",
+      "summary": "Demo API availability slow burn (3.0x)",
+      "description": "Demo API availability is burning error budget at 3.0x over 5m & 1m."
+    }
+  ]
+}
