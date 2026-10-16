@@ -50,7 +50,7 @@ This ensures the alert only fires when there is sufficient statistical sample si
 
 The `for` duration controls how long the alerting condition must remain continuously true before Alertmanager transitions the alert from `PENDING` to `FIRING`:
 
-- **Tier 1 (1h & 5m Page)**: Set `for: 2m`. Prevents paging on 30-second network blips while paging within 2–3 minutes of a catastrophic failure.
+- **Tier 1 (1h & 5m Page)**: Set `for: 2m`. Prevents paging on 30-second network blips while paging within 2-3 minutes of a catastrophic failure.
 - **Tier 2 (6h & 30m Page)**: Set `for: 5m` to `15m`. Prevents paging during brief maintenance windows.
 - **Tier 3 & 4 (Ticket alerts)**: Set `for: 15m` to `30m`. Ensures tickets are only cut for persistent, chronic degradation.
 
