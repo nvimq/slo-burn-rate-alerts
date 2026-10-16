@@ -102,7 +102,7 @@ make clean
 
 ## 5. What This Repository Proves
 
-1. **Google SRE Alerting Mechanics**: Production-grade implementation of multiwindow multi-burn-rate rules avoiding alert fatigue and slow reset times.
+1. **Google SRE Alerting Mechanics**: Implementation of multiwindow multi-burn-rate rules avoiding alert fatigue and slow reset times.
 2. **Promtool Test Engineering**: Rigorous unit testing of Prometheus alerting logic using synthetic time-series vectors (`tests/*.yml`).
 3. **Infrastructure as Code & Drift Protection**: Programmatic rule generation from declarative SLO JSON specs (`scripts/gen_rules.py`) with zero-drift regression tests.
 4. **Resilient Go Microservice**: High-throughput Go HTTP service exposing standard Prometheus metrics with atomic fault injection (`/admin/faults`) and thread-safe load generation.
