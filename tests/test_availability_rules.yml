@@ -1,0 +1,107 @@
+rule_files:
+  - ../rules/availability_slo_rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # ---------------------------------------------------------------------------
+  # Test 1: Healthy Traffic (Zero Alerts)
+  # ---------------------------------------------------------------------------
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="demo-api",code="200"}'
+        values: '100+100x120'
+      - series: 'http_requests_total{job="demo-api",code="500"}'
+        values: '0+0x120'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage6H
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: APIAvailabilityHighErrorBudgetBurnRateTicket1D
+        exp_alerts: []
+      - eval_time: 120m
+        alertname: APIAvailabilityHighErrorBudgetBurnRateTicket3D
+        exp_alerts: []
+
+  # ---------------------------------------------------------------------------
+  # Test 2: Fast Burn (14.4x Page Alert Fires and Resolves)
+  # Budget: 0.1% (99.9% target). 14.4x burn rate = 1.44% error rate.
+  # Traffic has 20% errors (20 errors/min out of 100 total req/min) for 10 minutes.
+  # ---------------------------------------------------------------------------
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="demo-api",code="200"}'
+        # 60m normal, 10m failure (80 ok req/min), 50m recovery (100 ok req/min)
+        values: '100+100x59 80+80x10 100+100x50'
+      - series: 'http_requests_total{job="demo-api",code="500"}'
+        # 60m 0 errors, 10m with 20 errors/min, then errors stop completely
+        values: '0+0x59 20+20x10 200+0x50'
+    alert_rule_test:
+      # Before incident: healthy
+      - eval_time: 55m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+      # During fast burn: 5m and 1h both > 1.44%, after 2m "for" window -> Page fires!
+      - eval_time: 68m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts:
+          - exp_labels:
+              alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+              job: demo-api
+              severity: page
+              slo: availability
+              team: platform
+              tier: tier-1
+            exp_annotations:
+              burn_rate: "14.4x"
+              description: "Job demo-api is burning budget at 14.4x rate (consumes 2% of 30d budget in 1 hour)."
+              long_window: "1h"
+              runbook_url: "docs/runbooks/api-availability.md"
+              short_window: "5m"
+              summary: "APIAvailability high error budget burn rate (14.4x over 1h & 5m)"
+      # After incident: errors stopped at 70m. By 77m, 5m error rate is 0 -> Page resolves!
+      - eval_time: 77m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+
+  # ---------------------------------------------------------------------------
+  # Test 3: Slow Burn (3.0x Ticket Alert Fires while Page alerts remain silent)
+  # Budget: 0.1%. 3.0x threshold = 0.3% error rate.
+  # Continuous 0.4% error rate (4 errors per 1000 requests) over 25 hours.
+  # ---------------------------------------------------------------------------
+  - interval: 5m
+    input_series:
+      - series: 'http_requests_total{job="demo-api",code="200"}'
+        values: '1000+1000x360'
+      - series: 'http_requests_total{job="demo-api",code="500"}'
+        values: '4+4x360'
+    alert_rule_test:
+      # Page alerts MUST NOT fire for slow burn (0.4% < 1.44% and < 0.60%)
+      - eval_time: 25h
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+      - eval_time: 25h
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage6H
+        exp_alerts: []
+      # Ticket1D fires (0.4% > 0.3% threshold on both 1d and 2h windows)
+      - eval_time: 25h
+        alertname: APIAvailabilityHighErrorBudgetBurnRateTicket1D
+        exp_alerts:
+          - exp_labels:
+              alertname: APIAvailabilityHighErrorBudgetBurnRateTicket1D
+              job: demo-api
+              severity: ticket
+              slo: availability
+              team: platform
+              tier: tier-1
+            exp_annotations:
+              burn_rate: "3.0x"
+              description: "Job demo-api is burning budget at 3.0x rate (consumes 10% of 30d budget in 1 day)."
+              long_window: "1d"
+              runbook_url: "docs/runbooks/api-availability.md"
+              short_window: "2h"
+              summary: "APIAvailability elevated error budget burn rate (3.0x over 1d & 2h)"

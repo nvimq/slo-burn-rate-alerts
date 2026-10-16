@@ -1,0 +1,51 @@
+rule_files:
+  - ../rules/availability_slo_rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # ---------------------------------------------------------------------------
+  # Blip Tolerance Test: A 2-minute transient spike does NOT fire the Page alert
+  #
+  # Context:
+  # At minute 60, a 2-minute transient degradation produces 20 errors/min.
+  # Across the 5-minute window, the error rate is ~7.4% (> 1.44% threshold).
+  # A naive single-window 5-minute rule WOULD fire and page on-call!
+  #
+  # Multiwindow protection:
+  # Across the 1-hour window (6000 requests), 40 errors is only 0.67% (< 1.44%).
+  # Because the multiwindow rule requires BOTH the 1h rate AND 5m rate to exceed
+  # the 14.4x burn rate threshold, the page alert is suppressed, avoiding alert fatigue.
+  # ---------------------------------------------------------------------------
+  - interval: 1m
+    input_series:
+      - series: 'http_requests_total{job="demo-api",code="200"}'
+        values: '100+100x120'
+      - series: 'http_requests_total{job="demo-api",code="500"}'
+        # 60m 0 errors, 2-minute spike of 20 errors/min (40 errors total), then 0 errors
+        values: '0+0x59 20 40 40+0x58'
+    alert_rule_test:
+      # Before blip: healthy
+      - eval_time: 55m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+
+      # During blip (minute 61): 5m is high, but 1h is not -> NO alert
+      - eval_time: 61m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+
+      # Peak of blip (minute 62): 5m is ~7.4%, but 1h is 0.67% -> NO alert
+      - eval_time: 62m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+
+      # 5 minutes after blip (minute 67): 5m rate drops back to 0 -> NO alert
+      - eval_time: 67m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+
+      # 30 minutes after blip: completely quiet
+      - eval_time: 90m
+        alertname: APIAvailabilityHighErrorBudgetBurnRatePage1H
+        exp_alerts: []

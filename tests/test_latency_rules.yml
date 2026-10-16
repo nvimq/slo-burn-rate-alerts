@@ -1,0 +1,74 @@
+rule_files:
+  - ../rules/latency_slo_rules.yml
+
+evaluation_interval: 1m
+
+tests:
+  # ---------------------------------------------------------------------------
+  # Test 1: Healthy Latency (Zero Alerts)
+  # 100% of requests complete within 200ms (le="0.2").
+  # ---------------------------------------------------------------------------
+  - interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_count{job="demo-api"}'
+        values: '100+100x120'
+      - series: 'http_request_duration_seconds_bucket{job="demo-api",le="0.2"}'
+        values: '100+100x120'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: APILatencyHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: APILatencyHighErrorBudgetBurnRatePage6H
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: APILatencyHighErrorBudgetBurnRateTicket1D
+        exp_alerts: []
+      - eval_time: 120m
+        alertname: APILatencyHighErrorBudgetBurnRateTicket3D
+        exp_alerts: []
+
+  # ---------------------------------------------------------------------------
+  # Test 2: Fast Latency Budget Burn (14.4x Page Alert Fires and Resolves)
+  # Target: 99.0% <= 200ms. Error Budget: 1.0%.
+  # 14.4x burn rate = 14.4% of requests exceeding 200ms.
+  # Outage: For 10 minutes (min 60 to 70), 100% of requests exceed 200ms.
+  # Across 1h: 1000 slow requests out of 6000 total = 16.7% (> 14.4%).
+  # Across 5m: 100% slow requests (> 14.4%).
+  # ---------------------------------------------------------------------------
+  - interval: 1m
+    input_series:
+      - series: 'http_request_duration_seconds_count{job="demo-api"}'
+        values: '100+100x120'
+      - series: 'http_request_duration_seconds_bucket{job="demo-api",le="0.2"}'
+        # 60m healthy: 100 good/min (reaches 6000)
+        # 10m severe latency: 0 good/min (stays at 6000)
+        # 50m healthy recovery: 100 good/min (6100+100x50)
+        values: '100+100x59 6000+0x10 6100+100x50'
+    alert_rule_test:
+      # Before degradation: healthy
+      - eval_time: 55m
+        alertname: APILatencyHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
+      # During degradation: both 1h and 5m > 14.4%, after 2m "for" window -> Page fires!
+      - eval_time: 70m
+        alertname: APILatencyHighErrorBudgetBurnRatePage1H
+        exp_alerts:
+          - exp_labels:
+              alertname: APILatencyHighErrorBudgetBurnRatePage1H
+              job: demo-api
+              severity: page
+              slo: latency
+              team: platform
+              tier: tier-1
+            exp_annotations:
+              burn_rate: "14.4x"
+              description: "Job demo-api is burning budget at 14.4x rate (consumes 2% of 30d budget in 1 hour)."
+              long_window: "1h"
+              runbook_url: "docs/runbooks/api-latency.md"
+              short_window: "5m"
+              summary: "APILatency high error budget burn rate (14.4x over 1h & 5m)"
+      # Recovery: after normal traffic resumes at 70m, by 78m the 5m error rate is 0 -> Page resolves!
+      - eval_time: 78m
+        alertname: APILatencyHighErrorBudgetBurnRatePage1H
+        exp_alerts: []
