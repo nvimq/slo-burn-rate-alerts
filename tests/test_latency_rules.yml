@@ -51,7 +51,7 @@ tests:
         alertname: APILatencyHighErrorBudgetBurnRatePage1H
         exp_alerts: []
       # During degradation: both 1h and 5m > 14.4%, after 2m "for" window -> Page fires!
-      - eval_time: 71m
+      - eval_time: 70m
         alertname: APILatencyHighErrorBudgetBurnRatePage1H
         exp_alerts:
           - exp_labels:
