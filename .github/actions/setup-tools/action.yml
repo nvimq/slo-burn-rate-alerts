@@ -1,0 +1,45 @@
+name: Set up tools
+description: Install Go, promtool and the linters used by make lint, make test and make demo
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: '1.26'
+        cache-dependency-path: service/go.sum
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+
+    - name: Install lint and test tools
+      shell: bash
+      run: |
+        pip install --no-cache-dir yamllint
+        PROM_VERSION="3.1.0"
+        PROM_URL="https://github.com/prometheus/prometheus/releases/download/v${PROM_VERSION}/prometheus-${PROM_VERSION}.linux-amd64.tar.gz"
+        curl -sSL "${PROM_URL}" | tar -xz
+        sudo mv "prometheus-${PROM_VERSION}.linux-amd64/promtool" /usr/local/bin/
+        promtool --version
+
+        GOLANGCI_VERSION="1.64.5"
+        GOLANGCI_URL="https://github.com/golangci/golangci-lint/releases/download/v${GOLANGCI_VERSION}/golangci-lint-${GOLANGCI_VERSION}-linux-amd64.tar.gz"
+        curl -sSL "${GOLANGCI_URL}" | tar -xz
+        sudo mv "golangci-lint-${GOLANGCI_VERSION}-linux-amd64/golangci-lint" /usr/local/bin/
+        golangci-lint version
+
+        ACTIONLINT_VERSION="1.7.7"
+        ACTIONLINT_URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+        curl -sSL "${ACTIONLINT_URL}" | tar -xz
+        sudo mv actionlint /usr/local/bin/
+        actionlint -version
+
+        if ! command -v hadolint >/dev/null 2>&1; then
+          HADOLINT_URL="https://github.com/hadolint/hadolint/releases/download/v2.12.0/hadolint-Linux-x86_64"
+          sudo curl -sSL -o /usr/local/bin/hadolint "${HADOLINT_URL}"
+          sudo chmod +x /usr/local/bin/hadolint
+        fi
+        hadolint --version

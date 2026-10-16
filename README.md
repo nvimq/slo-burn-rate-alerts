@@ -155,7 +155,8 @@ slo-burn-rate-alerts/
 ├── service/                      # Go demo service with fault injection, metrics, and webhook sink
 ├── scripts/                      # Rule generator, dashboard validator, demo runner, and prereq checker
 ├── docs/                         # Architecture, mathematics guide, and operational tuning runbooks
-└── .github/workflows/ci.yml      # GitHub Actions CI workflow for automated lint and test
+├── .github/actions/setup-tools/  # Composite action that installs Go, promtool and linters for CI
+└── .github/workflows/ci.yml      # CI: lint and test on push and pull request; Docker Compose demo only on manual dispatch
 ```
 
 ---
