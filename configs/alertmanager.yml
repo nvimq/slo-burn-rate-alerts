@@ -1,0 +1,15 @@
+global:
+  resolve_timeout: 10s
+
+route:
+  group_by: ['alertname', 'job', 'severity']
+  group_wait: 2s
+  group_interval: 5s
+  repeat_interval: 1m
+  receiver: 'webhook-sink'
+
+receivers:
+  - name: 'webhook-sink'
+    webhook_configs:
+      - url: 'http://webhook-sink:8081/alerts'
+        send_resolved: true

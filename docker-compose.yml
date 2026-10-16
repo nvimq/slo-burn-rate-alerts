@@ -1,0 +1,81 @@
+services:
+  demo-api:
+    build:
+      context: ./service
+      dockerfile: Dockerfile
+    image: slo-burn-rate-service:latest
+    container_name: slo-demo-api
+    restart: unless-stopped
+    environment:
+      - MODE=api
+      - PORT=8080
+      - DEMO_LOADGEN=true
+      - RPS=30
+    ports:
+      - "18080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/healthz"]
+      interval: 3s
+      timeout: 2s
+      retries: 5
+
+  webhook-sink:
+    image: slo-burn-rate-service:latest
+    container_name: slo-webhook-sink
+    restart: unless-stopped
+    environment:
+      - MODE=sink
+      - PORT=8081
+    ports:
+      - "18081:8081"
+    depends_on:
+      - demo-api
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: slo-prometheus
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./configs/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules:/etc/prometheus/rules:ro
+    ports:
+      - "19090:9090"
+    depends_on:
+      demo-api:
+        condition: service_healthy
+
+  alertmanager:
+    image: prom/alertmanager:v0.28.0
+    container_name: slo-alertmanager
+    restart: unless-stopped
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+    volumes:
+      - ./configs/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "19093:9093"
+    depends_on:
+      - webhook-sink
+
+  grafana:
+    image: grafana/grafana:11.5.0
+    container_name: slo-grafana
+    restart: unless-stopped
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
+    volumes:
+      - ./provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "13000:3000"
+    depends_on:
+      - prometheus
