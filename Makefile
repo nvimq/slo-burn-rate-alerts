@@ -1,10 +1,15 @@
-.PHONY: help test demo clean check-rules test-rules check-drift check-dashboard check-service
+.DEFAULT_GOAL := help
+
+.PHONY: help prereqs test demo lint clean check-rules test-rules check-drift check-dashboard check-service lint-go lint-yaml lint-scripts lint-docker lint-workflows
 
 SHELL := /usr/bin/env bash
 PROJECT_NAME := slo-burn-rate
 
 help: ## Show available Makefile targets
-	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@awk -F ':.*## ' '/^[a-zA-Z0-9_-]+:.*## / { printf "%-16s - %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
+
+prereqs: ## Check required tools and dependencies
+	@./scripts/check-prereqs.sh
 
 check-rules: ## Validate Prometheus rule syntax with promtool
 	promtool check rules rules/*.yml
@@ -18,16 +23,38 @@ check-drift: ## Verify committed rule files match parameter specifications
 check-dashboard: ## Validate Grafana dashboard JSON and referenced metrics
 	python3 scripts/validate_dashboard.py
 
-check-service: ## Run demo service unit tests
+check-service: ## Run demo service unit tests with race detector
 	cd service && go test -v -race ./...
 
-test: check-rules test-rules check-drift check-dashboard check-service ## Run all tests (promtool, drift, dashboard, service)
+lint-go: ## Run go vet and golangci-lint on Go services
+	cd service && go vet ./...
+	cd service && golangci-lint run ./...
+
+lint-yaml: ## Run yamllint on rules, compose, and config files
+	yamllint -s docker-compose.yml configs/ provisioning/ rules/ tests/ .github/
+
+lint-scripts: ## Run shellcheck on bash scripts
+	shellcheck scripts/*.sh
+
+lint-docker: ## Run hadolint on Dockerfiles
+	hadolint service/Dockerfile
+
+lint-workflows: ## Run actionlint on GitHub Actions workflows
+	actionlint .github/workflows/ci.yml
+
+lint: lint-go lint-yaml lint-scripts lint-docker lint-workflows check-rules check-dashboard ## Run all linters (Go, YAML, scripts, Dockerfile, workflows, promtool)
+	@echo ""
+	@echo "=========================================="
+	@echo "ALL LINTERS PASSED"
+	@echo "=========================================="
+
+test: prereqs check-rules test-rules check-drift check-dashboard check-service ## Run all tests (promtool, drift, dashboard, service)
 	@echo ""
 	@echo "=========================================="
 	@echo "ALL TESTS PASSED: SLO rules, unit tests, drift checks, dashboard validation, and service tests are green."
 	@echo "=========================================="
 
-demo: ## Run end-to-end multiwindow multi-burn-rate alert demo via docker compose
+demo: prereqs ## Run end-to-end multiwindow multi-burn-rate alert demo via docker compose
 	./scripts/run_demo.sh
 
 clean: ## Stop docker compose stack, remove volumes and clean temporary artifacts
