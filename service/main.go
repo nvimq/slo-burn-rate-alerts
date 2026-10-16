@@ -162,7 +162,7 @@ func runAPIServer(ctx context.Context, port string, startLoadgen bool, rps int) 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(statusCode)
 		if statusCode == http.StatusOK {
-			_, _ = w.Write([]byte(fmt.Sprintf(`{"status":"ok","timestamp":"%s"}`, time.Now().UTC().Format(time.RFC3339))))
+			_, _ = fmt.Fprintf(w, `{"status":"ok","timestamp":"%s"}`, time.Now().UTC().Format(time.RFC3339))
 		} else {
 			_, _ = w.Write([]byte(`{"error":"simulated internal server error"}`))
 		}
@@ -177,7 +177,7 @@ func runAPIServer(ctx context.Context, port string, startLoadgen bool, rps int) 
 			}
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				w.WriteHeader(http.StatusBadRequest)
-				_, _ = w.Write([]byte(fmt.Sprintf(`{"error":"%s"}`, err.Error())))
+				_, _ = fmt.Fprintf(w, `{"error":"%s"}`, err.Error())
 				return
 			}
 			globalFaults.Set(payload.ErrorRate, payload.LatencyMs)
@@ -244,7 +244,7 @@ func runWebhookSink(ctx context.Context, port string) {
 			}
 			if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 				w.WriteHeader(http.StatusBadRequest)
-				_, _ = w.Write([]byte(fmt.Sprintf(`{"error":"%s"}`, err.Error())))
+				_, _ = fmt.Fprintf(w, `{"error":"%s"}`, err.Error())
 				return
 			}
 
