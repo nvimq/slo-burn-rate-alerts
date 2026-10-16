@@ -1,0 +1,57 @@
+# Binaries and build artifacts
+bin/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+service/demo-service
+
+# Test and coverage artifacts
+*.out
+*.test
+coverage.txt
+.coverage
+htmlcov/
+
+# Python virtual environments and caches
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Docker and local storage mounts
+.docker/
+prometheus_data/
+alertmanager_data/
+grafana_data/
+
+# IDE and OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Secrets, state, and credentials (never committed)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.pfx
+*.p12
+*.tfstate*
+kubeconfig*
+*kubeconfig*
+cosign.key
+id_rsa*
+id_ed25519*
+secrets/
+tmp/
