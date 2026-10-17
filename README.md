@@ -50,7 +50,13 @@ Verify that all required tools are installed:
 ```bash
 make prereqs
 ```
-Required tools: `docker` (with Compose plugin and running daemon), `promtool`, `go`, `python3`, `jq`, `curl`, `shellcheck`, `yamllint`, `actionlint`, `hadolint`, `golangci-lint`.
+Each target checks only what it uses (`scripts/check-prereqs.sh lint|test|demo`); `make prereqs` checks all of them:
+
+- `make lint`: `go`, `golangci-lint` (v2), `promtool`, `python3`, `shellcheck`, `yamllint`, `hadolint`, `actionlint`
+- `make test`: `promtool`, `python3`, `go`
+- `make demo`: `docker` (with Compose plugin and running daemon), `curl`, `jq`
+
+`docker` is not needed for lint or test.
 
 Port allocation:
 - Prometheus: `http://localhost:19090`
@@ -145,6 +151,7 @@ make clean
 
 ```text
 slo-burn-rate-alerts/
+├── .golangci.yml                 # golangci-lint v2 config (CI and local version pinned to 2.13.2)
 ├── Makefile                      # Standard lifecycle targets (help, prereqs, lint, test, demo, clean)
 ├── docker-compose.yml            # Local container stack for Prometheus, Alertmanager, Grafana, API, sink
 ├── rules/                        # SLO recording and multi-burn-rate alerting Prometheus rules
@@ -175,13 +182,14 @@ slo-burn-rate-alerts/
 | Command | Result | Date |
 |---|---|---|
 | `make clean` | Passed (containers stopped, networks/volumes removed) | 2026-10-17 |
-| `make prereqs` | Passed (all 11 tools and Docker daemon detected) | 2026-10-17 |
+| `make prereqs` (profile all) | Passed (all tools, Docker Compose and the Docker daemon detected) | 2026-10-17 |
 | `make demo` | Passed (e2e demo executed in ~60s on Apple Silicon) | 2026-10-17 |
 | `make test` | Passed (promtool syntax, 3 promtool test suites, drift, dashboard, Go tests) | 2026-10-17 |
 | `make lint` | Passed (go vet, golangci-lint, yamllint, shellcheck, hadolint, actionlint, promtool) | 2026-10-17 |
 | `gitleaks detect (tree)` | Passed (0 leaks detected) | 2026-10-17 |
 | `gitleaks detect (history)` | Passed (0 leaks detected) | 2026-10-17 |
 | `actionlint .github/workflows/ci.yml` | Passed (0 syntax or schema warnings) | 2026-10-17 |
+| `scripts/check-prereqs.sh test` with PATH limited to `go`, `promtool` and `python3` (no docker) | Passed | 2026-10-17 |
 
 ### Not Verified
 

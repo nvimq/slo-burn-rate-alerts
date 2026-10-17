@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help prereqs test demo lint clean check-rules test-rules check-drift check-dashboard check-service lint-go lint-yaml lint-scripts lint-docker lint-workflows
+.PHONY: help prereqs prereqs-lint prereqs-test prereqs-demo test demo lint clean check-rules test-rules check-drift check-dashboard check-service lint-go lint-yaml lint-scripts lint-docker lint-workflows
 
 SHELL := /usr/bin/env bash
 PROJECT_NAME := slo-burn-rate
@@ -8,8 +8,11 @@ PROJECT_NAME := slo-burn-rate
 help: ## Show available Makefile targets
 	@awk -F ':.*## ' '/^[a-zA-Z0-9_-]+:.*## / { printf "%-16s - %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
-prereqs: ## Check required tools and dependencies
-	@./scripts/check-prereqs.sh
+prereqs: ## Check every tool used by lint, test and demo
+	@./scripts/check-prereqs.sh all
+
+prereqs-lint prereqs-test prereqs-demo: prereqs-%:
+	@./scripts/check-prereqs.sh $*
 
 check-rules: ## Validate Prometheus rule syntax with promtool
 	promtool check rules rules/*.yml
@@ -42,19 +45,19 @@ lint-docker: ## Run hadolint on Dockerfiles
 lint-workflows: ## Run actionlint on GitHub Actions workflows
 	actionlint .github/workflows/ci.yml
 
-lint: lint-go lint-yaml lint-scripts lint-docker lint-workflows check-rules check-dashboard ## Run all linters (Go, YAML, scripts, Dockerfile, workflows, promtool)
+lint: prereqs-lint lint-go lint-yaml lint-scripts lint-docker lint-workflows check-rules check-dashboard ## Run all linters (Go, YAML, scripts, Dockerfile, workflows, promtool)
 	@echo ""
 	@echo "=========================================="
 	@echo "ALL LINTERS PASSED"
 	@echo "=========================================="
 
-test: prereqs check-rules test-rules check-drift check-dashboard check-service ## Run all tests (promtool, drift, dashboard, service)
+test: prereqs-test check-rules test-rules check-drift check-dashboard check-service ## Run all tests (promtool, drift, dashboard, service)
 	@echo ""
 	@echo "=========================================="
 	@echo "ALL TESTS PASSED: SLO rules, unit tests, drift checks, dashboard validation, and service tests are green."
 	@echo "=========================================="
 
-demo: prereqs ## Run end-to-end multiwindow multi-burn-rate alert demo via docker compose
+demo: prereqs-demo ## Run end-to-end multiwindow multi-burn-rate alert demo via docker compose
 	./scripts/run_demo.sh
 
 clean: ## Stop docker compose stack, remove volumes and clean temporary artifacts

@@ -1,63 +1,108 @@
 #!/usr/bin/env bash
+# Check that the tools a make target needs are installed.
+#
+#   scripts/check-prereqs.sh [lint|test|demo|scan|all]     (default: all)
+#
+# lint: what `make lint` runs.   test: what `make test` runs.
+# demo: what `make demo` runs (cluster and container tools are only needed here).
+# scan: what the gitleaks targets run.   all: every profile.
 set -euo pipefail
 
-# Prerequisites check for slo-burn-rate-alerts
-# Validates all tools required for demo, test, and lint lifecycles.
+profile="${1:-all}"
+case "${profile}" in
+  lint|test|demo|scan|all) ;;
+  *)
+    echo "usage: $0 [lint|test|demo|scan|all]" >&2
+    exit 2
+    ;;
+esac
 
-MISSING=0
+missing=0
 
+# wanted <profile>...: true when the selected profile is one of the arguments (or all).
+wanted() {
+  [[ "${profile}" == "all" ]] && return 0
+  local p
+  for p in "$@"; do
+    [[ "${p}" == "${profile}" ]] && return 0
+  done
+  return 1
+}
+
+# check_tool "<profiles>" <tool> "<install hint>" "<version command>"
 check_tool() {
-  local cmd="$1"
-  local install_cmd="$2"
-  local version_flag="${3:---version}"
+  local profiles="$1" tool="$2" install_cmd="$3" ver_cmd="$4"
+  # shellcheck disable=SC2086
+  wanted ${profiles} || return 0
+  if ! command -v "${tool}" >/dev/null 2>&1; then
+    printf "  %-15s [MISSING] -> install: %s\n" "${tool}" "${install_cmd}"
+    missing=$((missing + 1))
+    return 0
+  fi
+  local version
+  version=$(eval "${ver_cmd}" 2>&1 | head -n 1) || true
+  printf "  %-15s [OK] (%s)\n" "${tool}" "${version}"
+}
 
-  if command -v "${cmd}" >/dev/null 2>&1; then
-    local version_output
-    version_output=$("${cmd}" "${version_flag}" 2>&1 | head -n 1 || true)
-    printf "  [OK] %-14s (%s)\n" "${cmd}" "${version_output}"
+# docker daemon must be reachable for the demo profile
+check_docker_daemon() {
+  wanted demo || return 0
+  command -v docker >/dev/null 2>&1 || return 0
+  if docker info >/dev/null 2>&1; then
+    printf "  %-15s [OK] (daemon reachable)\n" "docker daemon"
   else
-    printf "  [MISSING] %-14s -> install with: %s\n" "${cmd}" "${install_cmd}"
-    MISSING=$((MISSING + 1))
+    printf "  %-15s [MISSING] -> ensure Docker Desktop / daemon is running\n" "docker daemon"
+    missing=$((missing + 1))
   fi
 }
 
-echo "Checking required tools..."
+# golangci-lint v2 is required (the repo config uses `version: "2"`)
+check_golangci_lint() {
+  wanted lint || return 0
+  if ! command -v golangci-lint >/dev/null 2>&1; then
+    printf "  %-15s [MISSING] -> install: %s\n" "golangci-lint" "brew install golangci-lint"
+    missing=$((missing + 1))
+    return 0
+  fi
+  local version
+  version=$(golangci-lint version 2>&1 | awk '/has version/ {print $4}')
+  if [[ "${version}" == 2.* ]]; then
+    printf "  %-15s [OK] (%s)\n" "golangci-lint" "${version}"
+  else
+    printf "  %-15s [MISSING] -> found %s, v2.x required: brew upgrade golangci-lint\n" "golangci-lint" "${version:-unknown}"
+    missing=$((missing + 1))
+  fi
+}
 
-check_tool "docker" "brew install --cask docker" "--version"
-check_tool "promtool" "brew install prometheus" "--version"
-check_tool "go" "brew install go" "version"
-check_tool "python3" "brew install python" "--version"
-check_tool "jq" "brew install jq" "--version"
-check_tool "curl" "brew install curl" "--version"
-check_tool "shellcheck" "brew install shellcheck" "--version"
-check_tool "yamllint" "brew install yamllint" "--version"
-check_tool "actionlint" "brew install actionlint" "-version"
-check_tool "hadolint" "brew install hadolint" "--version"
-check_tool "golangci-lint" "brew install golangci-lint" "version"
+echo "Checking prerequisites for slo-burn-rate-alerts (profile: ${profile})..."
 
-echo ""
-echo "Checking Docker Compose and daemon..."
+check_tool "lint test" "go" "brew install go" "go version | awk '{print \$3}'"
+check_tool "lint test" "promtool" "brew install prometheus" "promtool --version | awk 'NR==1 {print \$3}'"
+check_tool "lint test" "python3" "brew install python3" "python3 --version | awk '{print \$2}'"
+check_tool "demo" "docker" "brew install --cask docker" "docker --version | awk '{print \$3}' | tr -d ','"
+check_tool "demo" "curl" "brew install curl" "curl --version | awk 'NR==1 {print \$2}'"
+check_tool "demo" "jq" "brew install jq" "jq --version"
+check_tool "lint" "shellcheck" "brew install shellcheck" "shellcheck --version | awk '/version:/ {print \$2}'"
+check_tool "lint" "yamllint" "brew install yamllint" "yamllint --version | awk '{print \$NF}'"
+check_tool "lint" "actionlint" "brew install actionlint" "actionlint -version"
+check_tool "lint" "hadolint" "brew install hadolint" "hadolint --version | awk '{print \$NF}'"
+check_golangci_lint
+check_docker_daemon
 
-if docker compose version >/dev/null 2>&1; then
-  compose_version=$(docker compose version 2>&1 | head -n 1)
-  printf "  [OK] %-14s (%s)\n" "docker compose" "${compose_version}"
-else
-  printf "  [MISSING] %-14s -> install Docker Compose plugin\n" "docker compose"
-  MISSING=$((MISSING + 1))
+# docker compose plugin (demo profile)
+if wanted demo && command -v docker >/dev/null 2>&1; then
+  if docker compose version >/dev/null 2>&1; then
+    printf "  %-15s [OK] (%s)\n" "docker compose" "$(docker compose version --short 2>&1 | head -n 1)"
+  else
+    printf "  %-15s [MISSING] -> install: brew install docker-compose (or Docker Desktop)\n" "docker compose"
+    missing=$((missing + 1))
+  fi
 fi
 
-if docker info >/dev/null 2>&1; then
-  server_version=$(docker info --format '{{.ServerVersion}}' 2>/dev/null || echo "running")
-  printf "  [OK] %-14s (engine %s)\n" "docker daemon" "${server_version}"
-else
-  printf "  [MISSING] %-14s -> ensure Docker Desktop / daemon is started\n" "docker daemon"
-  MISSING=$((MISSING + 1))
-fi
-
-echo ""
-if [ "${MISSING}" -gt 0 ]; then
-  echo "Prerequisites check failed: ${MISSING} tool(s) missing."
+if [ "${missing}" -ne 0 ]; then
+  echo ""
+  echo "Error: ${missing} required prerequisite(s) missing for profile '${profile}'." >&2
   exit 1
 fi
 
-echo "All prerequisites satisfied."
+echo "All prerequisites satisfied for profile '${profile}'."
